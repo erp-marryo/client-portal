@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wedding page</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden; }
+    #app-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+    #msg { font: 16px system-ui, sans-serif; padding: 24px; color: #555; }
+  </style>
+</head>
+<body>
+  <iframe id="app-frame" title="Wedding page" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+
+  <script>
+    (function () {
+      // The app that actually serves the pages. Only used inside the iframe,
+      // never shown in the address bar.
+      var APP_ORIGIN = "https://localhost:8080";
+
+      // Module -> path on the app
+      var MODULES = {
+        portal: "/portal/",  // client portal
+        site:   "/w/",       // mini website
+        guest:  "/guest/"    // guest gallery
+      };
+
+      // Slug and module can be given in any of these ways:
+      //   ?slug=<slug>&type=portal|site|guest   (what the app's links use)
+      //   #<slug>   or   #guest/<slug>
+      //   /ss.html/<slug>  or  /ss.html/guest/<slug>  (needs a rewrite rule on the host)
+      var params = new URLSearchParams(location.search);
+      var type = (params.get("type") || "").toLowerCase();
+      var slug = params.get("slug") || "";
+      var hash = "";
+
+      if (!slug) {
+        var tail = location.hash.replace(/^#\/?/, "");
+        if (!tail) {
+          var m = location.pathname.match(/ss\.html\/(.+)$/);
+          tail = m ? m[1] : "";
+        }
+        var parts = tail.split("/").filter(Boolean);
+        if (parts.length >= 2 && MODULES[parts[0].toLowerCase()]) {
+          type = type || parts[0].toLowerCase();
+          slug = parts[1];
+        } else {
+          slug = parts[0] || "";
+        }
+      } else {
+        hash = location.hash;
+      }
+      if (type === "w" || type === "website" || type === "mini") type = "site";
+      if (type === "gallery") type = "guest";
+      type = type || "portal";
+
+      if (!slug || !MODULES[type]) {
+        document.body.innerHTML =
+          '<p id="msg">This link is incomplete. Please check the link you were sent.</p>';
+        return;
+      }
+
+      // Pass any other query params (campaign codes etc.) through to the page,
+      // plus where the visitor came from, which the page can't see from inside
+      // the iframe.
+      params.delete("slug");
+      params.delete("type");
+      if (document.referrer && !params.has("ssref")) params.set("ssref", document.referrer);
+      var qs = params.toString();
+
+      document.getElementById("app-frame").src =
+        APP_ORIGIN + MODULES[type] + encodeURIComponent(decodeURIComponent(slug)) + (qs ? "?" + qs : "") + hash;
+    })();
+  </script>
+</body>
+</html>
